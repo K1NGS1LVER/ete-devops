@@ -174,7 +174,7 @@ spec:
               curl -sf http://127.0.0.1:18080/healthz >/dev/null 2>&1 && break
               sleep 1
             done
-            echo "serving :"; curl -fsS http://127.0.0.1:18080/api/info | grep -o '"version": *"[^"]*"'
+            echo "serving :"; curl -fsS http://127.0.0.1:18080/api/info | python3 -c 'import sys,json;print("serving version:",json.load(sys.stdin)["version"])'
             curl -fsS -o /dev/null -w "GET / -> HTTP %{http_code}\\n" http://127.0.0.1:18080/
             curl -fsS -o /dev/null -w "GET /metrics -> HTTP %{http_code}\\n" http://127.0.0.1:18080/metrics
           '''

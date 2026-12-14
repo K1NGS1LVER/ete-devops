@@ -158,6 +158,16 @@ class PtyRunner:
             print(f"[{self.section_id}] browser capture failed for {cmd}: {res.stderr.strip()}")
         return res.returncode == 0
 
+    def shot_auth(self, path: str, url: str, user: str, password: str,
+                  display: str | None = None) -> bool:
+        """Browser capture with HTTP basic auth (used for the Jenkins UI)."""
+        args = ["node", str(ROOT / "scripts" / "capture_browser.mjs"), url, path,
+                display or url, user, password]
+        res = subprocess.run(args, cwd=str(ROOT), capture_output=True, text=True)
+        if res.returncode != 0:
+            print(f"[{self.section_id}] auth browser capture failed for {url}: {res.stderr.strip()}")
+        return res.returncode == 0
+
     def save(self) -> dict:
         pty_path = self.pty_dir / f"{self.section_id}.ansi"
         log_path = self.log_dir / f"{self.section_id}.txt"

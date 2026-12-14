@@ -4,9 +4,9 @@ import path from "path";
 const require = createRequire(import.meta.url);
 const { chromium } = require("/Users/dan/projects/devops-5tri/lab5_kubernetes_pod/node_modules/playwright");
 
-const [, , url, outPath, displayUrl] = process.argv;
+const [, , url, outPath, displayUrl, authUser, authPass] = process.argv;
 if (!url || !outPath) {
-  console.error("Usage: node capture_browser.mjs <url> <outPath> [displayUrl]");
+  console.error("Usage: node capture_browser.mjs <url> <outPath> [displayUrl] [authUser] [authPass]");
   process.exit(1);
 }
 
@@ -23,6 +23,7 @@ function esc(str) {
   const context = await browser.newContext({
     viewport: { width: 1120, height: 700 },
     deviceScaleFactor: 2,
+    ...(authUser ? { httpCredentials: { username: authUser, password: authPass || "" } } : {}),
   });
   let page = await context.newPage();
 
