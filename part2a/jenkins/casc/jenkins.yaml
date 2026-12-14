@@ -1,0 +1,60 @@
+# Jenkins configuration as code. The admin user, the Kubernetes cloud and the pipeline job
+# all live here, so the controller can be rebuilt from source. The agent pod template lives
+# in the Jenkinsfile, versioned with the code it builds.
+jenkins:
+  systemMessage: "ETE - Cats vs Dogs. Every build runs on a throwaway Kubernetes pod."
+  numExecutors: 0
+  mode: NORMAL
+  scmCheckoutRetryCount: 3
+
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "admin"
+          password: "admin"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+  clouds:
+    - kubernetes:
+        name: "kubernetes"
+        serverUrl: "https://kubernetes.default.svc"
+        namespace: "cicd"
+        jenkinsUrl: "http://jenkins.cicd.svc.cluster.local:8080"
+        jenkinsTunnel: "jenkins.cicd.svc.cluster.local:50000"
+        containerCapStr: "4"
+        connectTimeout: 10
+        readTimeout: 15
+        templates: []
+
+unclassified:
+  location:
+    url: "http://localhost:30080/"
+
+jobs:
+  - script: |
+      pipelineJob('cats-dogs-pipeline') {
+        description('Cats vs Dogs: validate, test, build the image with rootless BuildKit, push to the local registry, deploy to Kubernetes, verify. Polls Git every minute and builds automatically on a push.')
+        triggers {
+          scm('* * * * *')
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote {
+                  url('https://github.com/K1NGS1LVER/ete-devops.git')
+                }
+                branch('*/main')
+                extensions {
+                  cleanBeforeCheckout()
+                }
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(true)
+          }
+        }
+      }

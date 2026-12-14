@@ -1,0 +1,61 @@
+# Part 1b - shared state. Votes in each Pod's memory are inconsistent across the four
+# replicas (the classic lesson from the course). Redis gives every replica one source of
+# truth, so the seeding Job and the cleanup CronJob act on the same data the UI shows.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: cats-dogs
+  labels:
+    app: redis
+    app.kubernetes.io/part-of: cats-dogs
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: redis
+              containerPort: 6379
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 2
+            periodSeconds: 3
+          livenessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: cats-dogs
+  labels:
+    app: redis
+    app.kubernetes.io/part-of: cats-dogs
+spec:
+  selector:
+    app: redis
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis

@@ -1,0 +1,15 @@
+# Part 1b - non-sensitive configuration, outside the image. The app reads TITLE,
+# THEME_COLOR and VOTE_OPTIONS from the environment, so this ConfigMap changes the running
+# application without a rebuild. Injected with envFrom in 05-deployment-with-config.yaml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cats-dogs-config
+  namespace: cats-dogs
+  labels:
+    app: cats-dogs
+    app.kubernetes.io/part-of: cats-dogs
+data:
+  TITLE: "Campus Cats vs Dogs"
+  THEME_COLOR: "#2f6fed"
+  VOTE_OPTIONS: "cats:🐱:Cats,dogs:🐶:Dogs,birds:🐦:Birds"

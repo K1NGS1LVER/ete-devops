@@ -1,0 +1,42 @@
+# Default values for the cats-dogs chart. Everything an operator may want to change lives
+# here; a `helm upgrade --set ...` overrides a single value and creates a new revision.
+image:
+  repository: catsdogs
+  tag: ""                 # empty = use the chart's appVersion
+  pullPolicy: IfNotPresent
+
+replicaCount: 2
+
+service:
+  type: ClusterIP
+  port: 80
+
+# Non-sensitive configuration, injected as environment variables via envFrom.
+config:
+  title: "Cats vs Dogs"
+  themeColor: "#ff5a5f"
+  voteOptions: "cats:🐱:Cats,dogs:🐶:Dogs"
+
+# A sample credential. Demo values only; in production create the Secret outside Git.
+secret:
+  dbUser: "showdown_app"
+  dbPassword: "demo-not-a-real-password"
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 250m
+    memory: 128Mi
+
+# A one-time Job that seeds a few votes after install.
+seedJob:
+  enabled: true
+  image: curlimages/curl:8.11.1
+
+# A scheduled cleanup that resets the vote counters.
+cronjob:
+  enabled: true
+  schedule: "*/1 * * * *"
+  image: curlimages/curl:8.11.1

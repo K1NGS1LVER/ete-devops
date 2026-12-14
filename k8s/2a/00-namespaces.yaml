@@ -1,0 +1,7 @@
+# Part 2a - Jenkins lives in its own namespace. The application it deploys lives in cats-dogs.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cicd
+  labels:
+    app.kubernetes.io/part-of: ete

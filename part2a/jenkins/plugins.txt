@@ -1,0 +1,12 @@
+# Plugins baked into the controller image. The plugin CLI resolves transitive dependencies.
+configuration-as-code
+job-dsl
+kubernetes
+workflow-aggregator
+git
+junit
+pipeline-stage-view
+timestamper
+ws-cleanup
+ansicolor
+github

@@ -1,0 +1,36 @@
+# kind cluster for the ETE.
+#
+# extraPortMappings publish the NodePorts we use to localhost so a browser (and the
+# Playwright capture) can reach the UIs without a port-forward:
+#   30080 Jenkins | 30081 Cats vs Dogs | 30090 Prometheus | 30092 Grafana | 30093 Alertmanager
+#
+# The containerd patch teaches the node about the plain-HTTP registry that runs beside it on
+# the Docker network. Jenkins pushes to kind-registry:5000 and the node pulls from it; kind
+# nodes read this config once, at creation time.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: ete
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 30080
+        protocol: TCP
+      - containerPort: 30081
+        hostPort: 30081
+        protocol: TCP
+      - containerPort: 30090
+        hostPort: 30090
+        protocol: TCP
+      - containerPort: 30092
+        hostPort: 30092
+        protocol: TCP
+      - containerPort: 30093
+        hostPort: 30093
+        protocol: TCP
+containerdConfigPatches:
+  - |-
+    [plugins."io.containerd.grpc.v1.cri".registry.mirrors."kind-registry:5000"]
+      endpoint = ["http://kind-registry:5000"]
+    [plugins."io.containerd.grpc.v1.cri".registry.mirrors."localhost:5001"]
+      endpoint = ["http://kind-registry:5000"]

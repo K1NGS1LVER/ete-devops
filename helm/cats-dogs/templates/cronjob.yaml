@@ -1,0 +1,35 @@
+{{- if .Values.cronjob.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "cats-dogs.fullname" . }}-cleanup
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "cats-dogs.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.cronjob.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            {{- include "cats-dogs.selectorLabels" . | nindent 12 }}
+            app.kubernetes.io/component: cleanup
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: cleanup
+              image: {{ .Values.cronjob.image }}
+              command: ["sh", "-c"]
+              args:
+                - |
+                  CURL="curl -sf -m 5 --connect-timeout 3 --retry 3 --retry-all-errors"
+                  echo "cleanup started at $(date -u +%H:%M:%S)"
+                  $CURL http://{{ include "cats-dogs.fullname" . }}/api/reset
+                  echo
+                  echo "cleanup complete"
+{{- end }}

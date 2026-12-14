@@ -1,0 +1,7 @@
+apiVersion: v2
+name: cats-dogs
+description: Cats vs Dogs (Showdown) packaged for Kubernetes - Deployment, Service, ConfigMap, Secret, a one-time seeding Job and a scheduled cleanup CronJob.
+type: application
+version: 0.1.0
+appVersion: "2.0.0"
+keywords: [cats-dogs, showdown, demo, ete]

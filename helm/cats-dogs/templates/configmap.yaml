@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "cats-dogs.fullname" . }}-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "cats-dogs.labels" . | nindent 4 }}
+data:
+  TITLE: {{ .Values.config.title | quote }}
+  THEME_COLOR: {{ .Values.config.themeColor | quote }}
+  VOTE_OPTIONS: {{ .Values.config.voteOptions | quote }}

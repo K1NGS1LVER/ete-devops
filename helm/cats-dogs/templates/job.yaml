@@ -1,0 +1,37 @@
+{{- if .Values.seedJob.enabled }}
+# Runs once, right after the first install, and seeds a few votes so the page is not empty.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "cats-dogs.fullname" . }}-seed
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "cats-dogs.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": post-install
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        {{- include "cats-dogs.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: seed
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: seed
+          image: {{ .Values.seedJob.image }}
+          command: ["sh", "-c"]
+          args:
+            - |
+              CURL="curl -sf -m 5 --connect-timeout 3 --retry 3 --retry-all-errors"
+              for i in $(seq 1 30); do
+                $CURL http://{{ include "cats-dogs.fullname" . }}/readyz >/dev/null && break
+                echo "waiting for the app..."; sleep 2
+              done
+              for option in cats dogs cats; do
+                $CURL "http://{{ include "cats-dogs.fullname" . }}/api/vote?option=$option" >/dev/null && echo "seeded vote: $option"
+              done
+              echo "seed complete"
+{{- end }}

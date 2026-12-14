@@ -1,0 +1,44 @@
+# Part 1b - a scheduled data-cleanup task. Every two minutes it resets the vote counters and
+# prints the clean result. concurrencyPolicy=Forbid means two cleanups never overlap.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cats-dogs-cleanup
+  namespace: cats-dogs
+  labels:
+    app: cats-dogs
+    app.kubernetes.io/part-of: cats-dogs
+spec:
+  schedule: "*/1 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  startingDeadlineSeconds: 60
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app: cats-dogs-cleanup
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: cleanup
+              image: curlimages/curl:8.11.1
+              imagePullPolicy: IfNotPresent
+              command: ["sh", "-c"]
+              args:
+                - |
+                  CURL="curl -sf -m 5 --connect-timeout 3 --retry 3 --retry-all-errors"
+                  echo "cleanup started at $(date -u +%H:%M:%S)"
+                  $CURL http://cats-dogs/api/reset
+                  echo
+                  echo "cleanup complete"
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 16Mi
+                limits:
+                  cpu: 100m
+                  memory: 64Mi

@@ -1,0 +1,13 @@
+Cats vs Dogs has been installed.
+
+Release:  {{ .Release.Name }}
+Namespace: {{ .Release.Namespace }}
+Chart:    {{ .Chart.Name }}-{{ .Chart.Version }} (app {{ .Chart.AppVersion }})
+Replicas: {{ .Values.replicaCount }}
+
+The Service is {{ .Values.service.type }} on port {{ .Values.service.port }}.
+To reach it locally:
+
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "cats-dogs.fullname" . }} 18085:{{ .Values.service.port }}
+
+A one-time Job seeds votes after install; a CronJob runs the cleanup on "{{ .Values.cronjob.schedule }}".

@@ -1,0 +1,8 @@
+# Part 1a - the application's own namespace, so every object in this part is easy to find
+# and easy to delete in one move.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cats-dogs
+  labels:
+    app.kubernetes.io/part-of: cats-dogs

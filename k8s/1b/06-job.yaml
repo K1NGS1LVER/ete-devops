@@ -1,0 +1,45 @@
+# Part 1b - a one-time background task. The Job waits for the app, seeds a few votes through
+# the Service, and prints the result. It runs to completion once and then stays Complete.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cats-dogs-seed
+  namespace: cats-dogs
+  labels:
+    app: cats-dogs
+    app.kubernetes.io/part-of: cats-dogs
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app: cats-dogs-seed
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: seed
+          image: curlimages/curl:8.11.1
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c"]
+          args:
+            - |
+              CURL="curl -sf -m 5 --connect-timeout 3 --retry 3 --retry-all-errors"
+              for i in $(seq 1 30); do
+                $CURL http://cats-dogs/readyz >/dev/null && break
+                echo "waiting for the app..."; sleep 2
+              done
+              for option in cats dogs cats birds; do
+                $CURL "http://cats-dogs/api/vote?option=$option" >/dev/null && echo "seeded vote: $option"
+              done
+              echo "--- current results ---"
+              $CURL http://cats-dogs/api/results
+              echo
+              echo "seed complete"
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi

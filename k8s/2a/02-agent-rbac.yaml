@@ -1,0 +1,38 @@
+# The agent pod's identity. It may build and update the Deployment in cats-dogs and read what
+# it needs to explain a rollout. No create/delete of namespaces, no Secrets, no cluster admin.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: jenkins-agent
+  namespace: cicd
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cats-dogs-deployer
+  namespace: cats-dogs
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets"]
+    verbs: ["get", "list", "watch", "patch", "update"]
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "services", "endpoints", "events"]
+    verbs: ["get", "list", "watch"]
+  # The verify stage reaches the Service through port-forward, a pod subresource.
+  - apiGroups: [""]
+    resources: ["pods/portforward"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cats-dogs-deployer
+  namespace: cats-dogs
+subjects:
+  - kind: ServiceAccount
+    name: jenkins-agent
+    namespace: cicd
+roleRef:
+  kind: Role
+  name: cats-dogs-deployer
+  apiGroup: rbac.authorization.k8s.io
