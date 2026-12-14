@@ -40,7 +40,7 @@ spec:
       initContainers:
         # The image runs as uid 1000; the local-path provisioner hands out root-owned dirs.
         - name: fix-permissions
-          image: busybox:1.37
+          image: kind-registry:5000/busybox:1.37
           command: ["sh", "-c", "chown -R 1000:1000 /var/jenkins_home"]
           securityContext:
             runAsUser: 0
@@ -49,7 +49,7 @@ spec:
               mountPath: /var/jenkins_home
       containers:
         - name: jenkins
-          image: ete/jenkins:1.0.0
+          image: kind-registry:5000/ete/jenkins:1.0.0
           imagePullPolicy: IfNotPresent
           env:
             - name: CASC_JENKINS_CONFIG

@@ -28,7 +28,7 @@ spec:
       type: Unconfined
   containers:
     - name: python
-      image: ete/agent:1.0.0
+      image: kind-registry:5000/ete/agent:1.0.0
       imagePullPolicy: IfNotPresent
       command: ["cat"]
       tty: true
@@ -37,7 +37,7 @@ spec:
         requests: {cpu: 200m, memory: 256Mi}
         limits: {cpu: "2", memory: 1Gi}
     - name: buildkit
-      image: moby/buildkit:v0.25.0-rootless
+      image: kind-registry:5000/moby/buildkit:v0.25.0-rootless
       imagePullPolicy: IfNotPresent
       args:
         - --oci-worker-no-process-sandbox
