@@ -1,0 +1,31 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Dashboards and provisioning files are generated into ConfigMaps from the files next to
+# this kustomization, so the JSON Grafana serves is the JSON in git.
+generatorOptions:
+  disableNameSuffixHash: true
+
+namespace: monitoring
+
+resources:
+  - 00-namespace.yaml
+  - 01-rbac.yaml
+  - 02-prometheus-config.yaml
+  - 03-prometheus.yaml
+  - 04-alertmanager.yaml
+  - 05-kube-state-metrics.yaml
+  - 06-node-exporter.yaml
+  - 07-grafana.yaml
+  - 08-alert-sink.yaml
+
+configMapGenerator:
+  - name: grafana-datasources
+    files:
+      - grafana-datasources.yaml
+  - name: grafana-dashboard-provider
+    files:
+      - grafana-dashboard-provider.yaml
+  - name: grafana-dashboards
+    files:
+      - dashboards/cats-dogs.json

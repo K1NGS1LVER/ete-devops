@@ -290,7 +290,8 @@ class Handler(BaseHTTPRequestHandler):
                 n += 1
             self._send(200, {"burned_seconds": seconds, "iterations": n, "served_by": HOSTNAME})
         elif path == "/metrics":
-            self._send(200, metrics_text(), "text/plain; version=0.0.4; charset=utf-8")
+            self._send(200, metrics_text().encode("utf-8"),
+                       "text/plain; version=0.0.4; charset=utf-8")
         elif path == "/healthz":
             self._send(200, {"status": "alive", "served_by": HOSTNAME})
         elif path == "/readyz":

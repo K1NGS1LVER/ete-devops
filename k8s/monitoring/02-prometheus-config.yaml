@@ -1,0 +1,187 @@
+# Prometheus configuration + alert rules.
+#
+# Discovery is label driven: every application Pod carries prometheus.io/scrape=true, so a
+# pod created by the next pipeline run is scraped without editing this file. The exporters
+# are found by their pod labels.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: prometheus
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 15s
+      external_labels:
+        cluster: ete
+
+    alerting:
+      alertmanagers:
+        - static_configs:
+            - targets: ["alertmanager.monitoring.svc.cluster.local:9093"]
+
+    rule_files:
+      - /etc/prometheus/alerts.yml
+
+    scrape_configs:
+      - job_name: prometheus
+        static_configs:
+          - targets: ["localhost:9090"]
+
+      - job_name: alertmanager
+        static_configs:
+          - targets: ["alertmanager.monitoring.svc.cluster.local:9093"]
+
+      # The Cats vs Dogs application. Each annotated Pod is a target; the address is the pod
+      # IP and the annotated port, so a rolling update changes targets automatically.
+      - job_name: cats-dogs
+        metrics_path: /metrics
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names: [cats-dogs]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+            action: keep
+            regex: "true"
+          - source_labels: [__meta_kubernetes_pod_ip, __meta_kubernetes_pod_annotation_prometheus_io_port]
+            action: replace
+            regex: (.+);(.+)
+            replacement: $1:$2
+            target_label: __address__
+          - source_labels: [__meta_kubernetes_namespace]
+            target_label: namespace
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+          - source_labels: [__meta_kubernetes_pod_container_name]
+            target_label: container
+          - source_labels: [__meta_kubernetes_pod_node_name]
+            target_label: node
+
+      - job_name: kube-state-metrics
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names: [monitoring]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+            action: keep
+            regex: kube-state-metrics
+          - source_labels: [__meta_kubernetes_pod_ip]
+            action: replace
+            replacement: $1:8080
+            target_label: __address__
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+
+      - job_name: node-exporter
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names: [monitoring]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+            action: keep
+            regex: node-exporter
+          - source_labels: [__meta_kubernetes_pod_ip]
+            action: replace
+            replacement: $1:9100
+            target_label: __address__
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+          - source_labels: [__meta_kubernetes_pod_node_name]
+            target_label: node
+
+      - job_name: kubelet
+        scheme: https
+        metrics_path: /metrics
+        bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        tls_config:
+          insecure_skip_verify: true
+        kubernetes_sd_configs:
+          - role: node
+        relabel_configs:
+          - action: labelmap
+            regex: __meta_kubernetes_node_label_(.+)
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: node
+
+      - job_name: cadvisor
+        scheme: https
+        metrics_path: /metrics/cadvisor
+        bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        tls_config:
+          insecure_skip_verify: true
+        kubernetes_sd_configs:
+          - role: node
+        relabel_configs:
+          - action: labelmap
+            regex: __meta_kubernetes_node_label_(.+)
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: node
+
+  alerts.yml: |
+    groups:
+      - name: cats-dogs
+        rules:
+          # Fires when no cats-dogs target has been scrapeable for a minute. absent() matches
+          # both "all pods gone" and "pods present but not discovered".
+          - alert: CatsDogsDown
+            expr: absent(up{job="cats-dogs"} == 1)
+            for: 1m
+            labels:
+              severity: critical
+              service: cats-dogs
+              namespace: cats-dogs
+            annotations:
+              summary: "Cats vs Dogs is not being scraped"
+              description: "No cats-dogs target has reported up=1 for over a minute. Check the Deployment and the Service."
+
+          # The Deployment reports no available replicas: scaled to zero or a failed rollout.
+          - alert: CatsDogsDeploymentUnavailable
+            expr: kube_deployment_status_replicas_available{namespace="cats-dogs",deployment="cats-dogs"} < 1
+            for: 30s
+            labels:
+              severity: critical
+              service: cats-dogs
+              namespace: cats-dogs
+            annotations:
+              summary: "Cats vs Dogs has no available replicas"
+              description: "The Deployment reports {{ $value }} available replicas."
+
+          - alert: CatsDogsHighCpu
+            expr: sum(rate(container_cpu_usage_seconds_total{namespace="cats-dogs",container="cats-dogs"}[2m])) > 0.5
+            for: 1m
+            labels:
+              severity: warning
+              service: cats-dogs
+              namespace: cats-dogs
+            annotations:
+              summary: "Cats vs Dogs is using more than 0.5 CPU"
+              description: "Container CPU over the last two minutes is {{ $value | printf \"%.2f\" }} cores."
+
+          - alert: CatsDogsHighMemory
+            expr: sum(container_memory_working_set_bytes{namespace="cats-dogs",container="cats-dogs"}) > 150*1024*1024
+            for: 1m
+            labels:
+              severity: warning
+              service: cats-dogs
+              namespace: cats-dogs
+            annotations:
+              summary: "Cats vs Dogs memory is above 150Mi"
+              description: "Working set is {{ $value | humanize1024 }}B."
+
+      - name: monitoring
+        rules:
+          - alert: MonitoringTargetDown
+            expr: up{job=~"prometheus|alertmanager|kube-state-metrics|node-exporter|kubelet|cadvisor"} == 0
+            for: 5m
+            labels:
+              severity: warning
+              service: monitoring
+            annotations:
+              summary: "{{ $labels.job }} target {{ $labels.instance }} is down"
+              description: "Prometheus has failed to scrape this target for five minutes."
